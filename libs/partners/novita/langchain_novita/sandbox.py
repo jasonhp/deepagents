@@ -15,6 +15,29 @@ from novita_sandbox.code_interpreter import (
     Sandbox,
 )
 
+_MAX_OUTPUT_BYTES = 100_000
+"""Maximum number of bytes to return from a single command execution.
+
+Matches the default cap used by `LocalShellBackend`. Output that exceeds
+this limit is truncated and `ExecuteResponse.truncated` is set to `True`.
+"""
+
+
+def _build_output(stdout: str, stderr: str) -> tuple[str, bool]:
+    """Combine stdout/stderr and apply the output size cap.
+
+    Returns:
+        (output, truncated) where truncated is True when the cap was hit.
+    """
+    output = stdout or ""
+    if stderr and stderr.strip():
+        output += f"\n<stderr>{stderr.strip()}</stderr>"
+    if len(output) > _MAX_OUTPUT_BYTES:
+        output = output[:_MAX_OUTPUT_BYTES]
+        output += f"\n\n... Output truncated at {_MAX_OUTPUT_BYTES} bytes."
+        return output, True
+    return output, False
+
 
 class NovitaSandbox(BaseSandbox):
     """Novita sandbox implementation conforming to SandboxBackendProtocol."""
@@ -45,18 +68,14 @@ class NovitaSandbox(BaseSandbox):
 
         try:
             result = self._sandbox.commands.run(command, timeout=sdk_timeout)
-            output = result.stdout or ""
-            if result.stderr and result.stderr.strip():
-                output += f"\n<stderr>{result.stderr.strip()}</stderr>"
+            output, truncated = _build_output(result.stdout or "", result.stderr or "")
             return ExecuteResponse(
-                output=output, exit_code=result.exit_code, truncated=False
+                output=output, exit_code=result.exit_code, truncated=truncated
             )
         except CommandExitException as e:
-            output = e.stdout or ""
-            if e.stderr and e.stderr.strip():
-                output += f"\n<stderr>{e.stderr.strip()}</stderr>"
+            output, truncated = _build_output(e.stdout or "", e.stderr or "")
             return ExecuteResponse(
-                output=output, exit_code=e.exit_code, truncated=False
+                output=output, exit_code=e.exit_code, truncated=truncated
             )
 
     def download_files(self, paths: list[str]) -> list[FileDownloadResponse]:

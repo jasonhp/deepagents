@@ -9,7 +9,7 @@ from novita_sandbox.code_interpreter import (
 )
 
 import langchain_novita
-from langchain_novita.sandbox import NovitaSandbox
+from langchain_novita.sandbox import _MAX_OUTPUT_BYTES, NovitaSandbox
 
 NONZERO_EXIT_CODE = 127
 
@@ -88,6 +88,21 @@ def test_execute_timeout_zero_passes_none() -> None:
 
     call_kwargs = mock_sdk.commands.run.call_args
     assert call_kwargs.kwargs.get("timeout") is None
+
+
+def test_execute_truncates_large_output() -> None:
+    sb, mock_sdk = _make_sandbox()
+    mock_result = MagicMock()
+    mock_result.stdout = "x" * (_MAX_OUTPUT_BYTES + 1000)
+    mock_result.stderr = ""
+    mock_result.exit_code = 0
+    mock_sdk.commands.run.return_value = mock_result
+
+    result = sb.execute("yes | head -c 200k")
+
+    assert result.truncated is True
+    assert len(result.output) > _MAX_OUTPUT_BYTES
+    assert "truncated" in result.output
 
 
 def test_download_files_invalid_path() -> None:
