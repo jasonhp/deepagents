@@ -15,11 +15,11 @@ from novita_sandbox.code_interpreter import (
     Sandbox,
 )
 
-_MAX_OUTPUT_BYTES = 100_000
+_MAX_OUTPUT_BYTES = 512 * 1024
 """Maximum number of bytes to return from a single command execution.
 
-Matches the default cap used by `LocalShellBackend`. Output that exceeds
-this limit is truncated and `ExecuteResponse.truncated` is set to `True`.
+Output that exceeds this limit is truncated and
+`ExecuteResponse.truncated` is set to `True`.
 """
 
 
